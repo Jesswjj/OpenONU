@@ -107,11 +107,18 @@ jobs:
           echo "=== Verified enabled profiles ==="
           grep "^CONFIG_TARGET_DEVICE_airoha_${{ matrix.subtarget }}_DEVICE_.*=y$" .config
           echo "=== Verified custom packages ==="
-          for pkg in mwan3 luci-app-mwan3 zerotier luci-app-zerotier easytier luci-app-easytier adguardhome mihomo-meta nikki luci-app-nikki udpxy luci-app-udpxy luci-app-wol luci-app-ddns luci-app-nlbwmon aria2 ariang luci-app-aria2 smartmontools smartd samba4-server luci-app-hd-idle tailscale luci-proto-wireguard; do
+          for pkg in mwan3 luci-app-mwan3 zerotier luci-app-zerotier easytier luci-app-easytier adguardhome udpxy luci-app-udpxy luci-app-wol luci-app-ddns luci-app-nlbwmon aria2 ariang luci-app-aria2 smartmontools smartd kmod-fs-ksmbd ksmbd-server luci-app-ksmbd minidlna luci-app-minidlna dufs nfs-kernel-server nfs-kernel-server-utils luci-app-hd-idle luci-proto-wireguard; do
             grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || { echo "MISSING PACKAGE: ${pkg}"; exit 1; }
           done
-          echo "=== All 24 custom packages verified enabled! ==="
-          grep -E '^(CONFIG_TESTING_KERNEL|CONFIG_BPF_TOOLCHAIN|CONFIG_KERNEL_DEBUG_INFO_BTF|CONFIG_PACKAGE_dae=|CONFIG_PACKAGE_samba4-server=|CONFIG_PACKAGE_tailscale=|CONFIG_PACKAGE_mwan3=|CONFIG_PACKAGE_adguardhome=|CONFIG_PACKAGE_nikki=|CONFIG_PACKAGE_easytier=|CONFIG_PACKAGE_zerotier=|CONFIG_PACKAGE_aria2=|CONFIG_PACKAGE_smartmontools=)' .config || true
+          echo "=== All 27 custom packages verified enabled! ==="
+          for removed in dae xray-core tailscale samba4-server nikki mihomo-meta; do
+            if grep -q "^CONFIG_PACKAGE_${removed}=y$" .config; then
+              echo "UNEXPECTED BLOAT PACKAGE ENABLED: ${removed}"
+              exit 1
+            fi
+          done
+          echo "=== Confirmed all 6 removed packages (dae/xray/tailscale/samba4/nikki/mihomo) are disabled! ==="
+          grep -E '^(CONFIG_TESTING_KERNEL|CONFIG_PACKAGE_ksmbd-server=|CONFIG_PACKAGE_minidlna=|CONFIG_PACKAGE_dufs=|CONFIG_PACKAGE_nfs-kernel-server=|CONFIG_PACKAGE_mwan3=|CONFIG_PACKAGE_adguardhome=|CONFIG_PACKAGE_easytier=|CONFIG_PACKAGE_zerotier=|CONFIG_PACKAGE_aria2=|CONFIG_PACKAGE_smartmontools=)' .config || true
 
       - name: Download source packages
         run: |
@@ -163,17 +170,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="xg040gmd-$(date -u +%Y%m%d)-r${{ github.run_number }}"
-          TITLE="OpenONU Nokia XG-040G-MD All-in-One Custom (Linux 7.4 UBI .itb) - $(date -u +%Y-%m-%d)"
+          TITLE="OpenONU Nokia XG-040G-MD Slim Light-NAS Custom (Linux 7.4 UBI .itb) - $(date -u +%Y-%m-%d)"
           cat << 'NOTES' > release_notes.md
-          ### OpenONU Nokia XG-040G-MD Custom Home All-in-One Build
+          ### OpenONU Nokia XG-040G-MD Slim Home Router + Light-NAS Build (No Proxy)
           - **Target**: `nokia_xg-040g-md-ubi` (Airoha AN7581, Standard USB 3.0 enabled)
-          - **Kernel**: Linux 7.4 (`CONFIG_TESTING_KERNEL=y`)
+          - **Kernel**: Linux 7.4 (`CONFIG_TESTING_KERNEL=y`, BTF/debug-info stripped for lean footprint)
           - **Core**: PON/OMCI Stack (`luci-app-pon`), FullCone NAT (NAT1), Hardware Flowtable Offload, BBR, CAKE SQM
           - **Dual-WAN**: `mwan3` + `luci-app-mwan3` (`iptables-nft` / `ip6tables-nft`)
-          - **Mesh VPN**: `ZeroTier` + `luci-app-zerotier`, `EasyTier v2.7.0` + `luci-app-easytier`, `Tailscale`, `WireGuard`
-          - **AdBlock & Proxy**: `AdGuardHome`, `Nikki` + `Mihomo Meta` (`luci-app-nikki`), `DAE` eBPF, `Xray`
+          - **Mesh VPN**: `EasyTier v2.7.0` + `luci-app-easytier`, `ZeroTier` + `luci-app-zerotier`, `WireGuard` (no Tailscale)
+          - **AdBlock**: `AdGuardHome` (no proxy engines: DAE / Xray / Nikki / Mihomo removed)
           - **IPTV & Tools**: `udpxy` + `igmpproxy`, `WOL` (`etherwake`), `DDNS` (Aliyun / Cloudflare / DNSPod), `UPnP`, `nlbwmon`, `ttyd`
-          - **USB 3.0 NAS**: `USB 3.0 + UAS + NTFS3/exFAT/EXT4`, `Samba 4` + `wsdd2`, `hd-idle`, `Aria2` + `AriaNg` (`luci-app-aria2`), `smartmontools` + `smartd`
+          - **USB 3.0 Light-NAS**: `USB 3.0 + UAS + NTFS3/exFAT/EXT4`, **`ksmbd` (Kernel SMB3)** + `wsdd2`, **`MiniDLNA`**, **`dufs` (Web/WebDAV)**, **`NFS` (`nfs-kernel-server`)**, `hd-idle`, `Aria2` + `AriaNg`, `smartmontools` + `smartd`
           NOTES
           gh release create "$TAG" release_assets/* \
             --repo "${{ github.repository }}" \
