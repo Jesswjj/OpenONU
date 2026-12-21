@@ -10,6 +10,8 @@ Applies community and interoperability fixes to feeds after
   4. luci-mod-system: wait for uhttpd offline before sysupgrade reconnect (plus ACL).
   5. packages/utils/ttyd: fix immediate exit under libwebsockets 5.1.0 (openwrt/packages#31418).
   6. packages/lang/rust: build only AArch64;X86 LLVM targets on aarch64 builds (cuts host rustc time ~75%).
+  7. packages/multimedia/ffmpeg: disable deinterlace_v4l2m2m filter when V4L2_M2M/LIBDRM are disabled
+     (140-vf-deinterlace-v4l2m2m.patch lacks configure deps and fails on missing drm_fourcc.h).
 """
 
 from __future__ import annotations
@@ -476,6 +478,23 @@ def main() -> int:
             old="include $(TOPDIR)/feeds/luci/luci.mk\n",
             new="include $(TOPDIR)/feeds/luci/luci.mk\n\n# call BuildPackage - OpenWrt buildroot signature\n",
             desc="luci-app-rtl9617c-client-stats add OpenWrt BuildPackage signature",
+            strict=args.strict,
+        )
+
+    # 8. packages/multimedia/ffmpeg: 140-vf-deinterlace-v4l2m2m.patch registers
+    #    vf_deinterlace_v4l2m2m without declaring configure deps on v4l2_m2m/libdrm,
+    #    so headless builds with CONFIG_FFMPEG_LIBDRM=n fail on missing <drm_fourcc.h>.
+    ffmpeg_v4l2_patch = root / "feeds/packages/multimedia/ffmpeg/patches/140-vf-deinterlace-v4l2m2m.patch"
+    if ffmpeg_v4l2_patch.is_file():
+        patch_file(
+            root / "feeds/packages/multimedia/ffmpeg/Makefile",
+            marker="--disable-filter=deinterlace_v4l2m2m",
+            old="\t$(call FFMPEG_OPT,FFMPEG_V4L2_M2M,v4l2-m2m) \\\n",
+            new=(
+                "\t$(call FFMPEG_OPT,FFMPEG_V4L2_M2M,v4l2-m2m) \\\n"
+                "\t$(if $(and $(CONFIG_FFMPEG_V4L2_M2M),$(CONFIG_FFMPEG_LIBDRM)),,--disable-filter=deinterlace_v4l2m2m) \\\n"
+            ),
+            desc="ffmpeg disable deinterlace_v4l2m2m filter without V4L2_M2M+LIBDRM",
             strict=args.strict,
         )
 

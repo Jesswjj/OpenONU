@@ -1,0 +1,49 @@
+#!/bin/sh
+# Default system & network hardening for Nokia XG-040G-MD / OpenONU China home deployments:
+# - Timezone: Asia/Shanghai (CST-8)
+# - NTP: domestic Aliyun / Tencent / cn.pool servers (replaces foreign openwrt.pool.ntp.org)
+# - LAN bridge: disable STP by default (prevents ustpd/RSTP port blocking on tree topologies)
+# - dnsmasq: restrict listen interfaces to lan + loopback (never bind WAN interfaces)
+# - Firewall: clean nonexistent wan2_6 reference if present
+# - Services: disable ustpd, igmpproxy/iptv (external multicast -> LAN rules), and non-WiFi mt7916_affinity
+
+. /lib/functions.sh
+
+# 1. Timezone & Domestic NTP
+uci set system.@system[0].zonename="Asia/Shanghai"
+uci set system.@system[0].timezone="CST-8"
+uci -q delete system.ntp.server
+uci add_list system.ntp.server="ntp.aliyun.com"
+uci add_list system.ntp.server="ntp.tencent.com"
+uci add_list system.ntp.server="cn.pool.ntp.org"
+uci commit system
+
+# 2. Disable STP on br-lan (avoids 15-30s link wait and ustpd port-disable traps)
+for idx in 0 1 2 3; do
+	name=$(uci -q get "network.@device[$idx].name")
+	[ "$name" = "br-lan" ] || continue
+	uci set "network.@device[$idx].stp=0"
+	uci -q delete "network.@device[$idx].priority"
+done
+uci commit network
+
+# 3. Scope dnsmasq strictly to lan + loopback (never bind WAN interfaces)
+if uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1; then
+	uci -q delete dhcp.@dnsmasq[0].interface
+	uci add_list dhcp.@dnsmasq[0].interface="lan"
+	uci add_list dhcp.@dnsmasq[0].interface="loopback"
+	uci commit dhcp
+fi
+
+# 4. Clean nonexistent wan2_6 from firewall wan zone if present
+if uci -q get firewall.@zone[1].network 2>/dev/null | grep -qw "wan2_6"; then
+	uci -q del_list firewall.@zone[1].network="wan2_6"
+	uci commit firewall
+fi
+
+# 5. Disable services that expose unnecessary WAN/LAN attack surface by default
+for svc in ustpd igmpproxy iptv mt7916_affinity; do
+	[ -x "/etc/init.d/$svc" ] && /etc/init.d/$svc disable 2>/dev/null || true
+done
+
+exit 0

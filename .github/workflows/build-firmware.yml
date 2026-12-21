@@ -8,6 +8,8 @@ on:
       - 'configs/**'
       - 'feeds.conf.default'
       - 'package/custom/**'
+      - 'target/linux/airoha/**'
+      - 'scripts/patch-feeds.py'
       - '.github/workflows/build-firmware.yml'
 
 concurrency:
