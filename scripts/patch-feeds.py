@@ -304,17 +304,22 @@ def main() -> int:
 
     # 6. packages/lang/rust: skip compiling 13+ unused LLVM backends (AMDGPU, NVPTX,
     #    RISCV, Mips, PowerPC, WebAssembly, etc.) when targeting aarch64.
-    patch_file(
-        root / "feeds/packages/lang/rust/Makefile",
-        marker="llvm.targets=AArch64;X86",
-        old="\t--set=llvm.download-ci-llvm=false \\\n",
-        new=(
-            "\t--set=llvm.download-ci-llvm=false \\\n"
-            "\t$(if $(CONFIG_aarch64),'--set=llvm.targets=AArch64;X86' '--set=llvm.experimental-targets=') \\\n"
-        ),
-        desc="rust/host restrict LLVM targets to AArch64;X86 on aarch64",
-        strict=args.strict,
-    )
+    #    (Removed from openwrt/packages on 2026-12-20 in favor of native tools/rust.)
+    rust_mk = root / "feeds/packages/lang/rust/Makefile"
+    if rust_mk.is_file():
+        patch_file(
+            rust_mk,
+            marker="llvm.targets=AArch64;X86",
+            old="\t--set=llvm.download-ci-llvm=false \\\n",
+            new=(
+                "\t--set=llvm.download-ci-llvm=false \\\n"
+                "\t$(if $(CONFIG_aarch64),'--set=llvm.targets=AArch64;X86' '--set=llvm.experimental-targets=') \\\n"
+            ),
+            desc="rust/host restrict LLVM targets to AArch64;X86 on aarch64",
+            strict=args.strict,
+        )
+    else:
+        print(f"[SKIP] legacy feeds/packages/lang/rust removed upstream (native tools/rust in use): {rust_mk}")
 
     # 7. rtl9617c feed out-of-tree kmods: Linux 7.4 API compatibility
     rtl_feed = root / "feeds/rtl9617c"
