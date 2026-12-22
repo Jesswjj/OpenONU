@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ensure PON, AdGuardHome, CPU tuning, and SSH authorized_keys survive sysupgrade.
+# Ensure PON, AdGuardHome, CPU tuning, SSH authorized_keys, and local helper tools survive sysupgrade.
 
 SYSUPGRADE_CONF="/etc/sysupgrade.conf"
 touch "$SYSUPGRADE_CONF"
@@ -11,7 +11,12 @@ for entry in \
 	/etc/config/pon \
 	/etc/config/cpufreq \
 	/etc/adguardhome \
-	/etc/dropbear/authorized_keys
+	/etc/dropbear/authorized_keys \
+	/usr/bin/et-mode \
+	/usr/bin/gh-tls-frag \
+	/etc/init.d/gh-tls-frag \
+	/etc/rc.d/S95gh-tls-frag \
+	/etc/rc.d/K10gh-tls-frag
 do
 	grep -Fxq "$entry" "$SYSUPGRADE_CONF" || echo "$entry" >> "$SYSUPGRADE_CONF"
 done
