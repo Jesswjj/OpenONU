@@ -508,13 +508,15 @@ def main() -> int:
     status_acl = root / "feeds/luci/modules/luci-mod-status/root/usr/share/rpcd/acl.d/luci-mod-status-index.json"
     patch_file(
         status_acl,
-        marker="/sys/class/thermal/thermal_zone0/temp",
+        marker="/sys/devices/virtual/thermal/thermal_zone0/temp",
         old=(
             '\t\t\t\t"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],\n'
             '\t\t\t\t"/www/luci-static/resources/view/status/include": [ "list" ]'
         ),
         new=(
             '\t\t\t\t"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],\n'
+            '\t\t\t\t"/sys/devices/virtual/thermal/thermal_zone0/temp": [ "read" ],\n'
+            '\t\t\t\t"/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq": [ "read" ],\n'
             '\t\t\t\t"/sys/class/thermal/thermal_zone0/temp": [ "read" ],\n'
             '\t\t\t\t"/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": [ "read" ],\n'
             '\t\t\t\t"/www/luci-static/resources/view/status/include": [ "list" ]'
