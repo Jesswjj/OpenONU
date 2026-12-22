@@ -12,6 +12,7 @@ Applies community and interoperability fixes to feeds after
   6. packages/lang/rust: build only AArch64;X86 LLVM targets on aarch64 builds (cuts host rustc time ~75%).
   7. packages/multimedia/ffmpeg: disable deinterlace_v4l2m2m filter when V4L2_M2M/LIBDRM are disabled
      (140-vf-deinterlace-v4l2m2m.patch lacks configure deps and fails on missing drm_fourcc.h).
+  8. luci-mod-status: display CPU temperature & real-time frequency in Overview System table (plus ACL).
 """
 
 from __future__ import annotations
@@ -502,6 +503,67 @@ def main() -> int:
             desc="ffmpeg disable deinterlace_v4l2m2m filter without V4L2_M2M+LIBDRM",
             strict=args.strict,
         )
+
+    # 9. luci-mod-status: show CPU temperature & real-time frequency in Overview System table
+    status_acl = root / "feeds/luci/modules/luci-mod-status/root/usr/share/rpcd/acl.d/luci-mod-status-index.json"
+    patch_file(
+        status_acl,
+        marker="/sys/class/thermal/thermal_zone0/temp",
+        old=(
+            '\t\t\t\t"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],\n'
+            '\t\t\t\t"/www/luci-static/resources/view/status/include": [ "list" ]'
+        ),
+        new=(
+            '\t\t\t\t"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],\n'
+            '\t\t\t\t"/sys/class/thermal/thermal_zone0/temp": [ "read" ],\n'
+            '\t\t\t\t"/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": [ "read" ],\n'
+            '\t\t\t\t"/www/luci-static/resources/view/status/include": [ "list" ]'
+        ),
+        desc="luci-mod-status-index ACL for CPU thermal zone & frequency",
+        strict=args.strict,
+    )
+
+    system_js = root / "feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js"
+    patch_file(
+        system_js,
+        marker="/sys/class/thermal/thermal_zone0/temp",
+        old=(
+            "\t\t\tL.resolveDefault(callGetUnixtime(), 0),\n"
+            "\t\t\tuci.load('system')\n"
+            "\t\t]);"
+        ),
+        new=(
+            "\t\t\tL.resolveDefault(callGetUnixtime(), 0),\n"
+            "\t\t\tuci.load('system'),\n"
+            "\t\t\tL.resolveDefault(fs.trimmed('/sys/class/thermal/thermal_zone0/temp'), null),\n"
+            "\t\t\tL.resolveDefault(fs.trimmed('/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq'), null)\n"
+            "\t\t]);"
+        ),
+        desc="luci-mod-status 10_system.js load CPU temperature & frequency",
+        strict=args.strict,
+    )
+    patch_file(
+        system_js,
+        marker="cpuParts = []",
+        old="\t\tvar table = E('table', { 'class': 'table' });",
+        new=(
+            "\t\tvar tempRaw = parseInt(data[5], 10),\n"
+            "\t\t    freqRaw = parseInt(data[6], 10),\n"
+            "\t\t    cpuParts = [];\n"
+            "\t\tif (!isNaN(tempRaw))\n"
+            "\t\t\tcpuParts.push((tempRaw / 1000).toFixed(1) + ' °C');\n"
+            "\t\tif (!isNaN(freqRaw))\n"
+            "\t\t\tcpuParts.push(freqRaw >= 1000000 ? (freqRaw / 1000000).toFixed(2) + ' GHz' : Math.round(freqRaw / 1000) + ' MHz');\n"
+            "\t\tif (cpuParts.length > 0) {\n"
+            "\t\t\tvar isZh = /^zh/i.test((document.documentElement && document.documentElement.lang) || '');\n"
+            "\t\t\tvar label = isZh ? (cpuParts.length > 1 ? 'CPU 温度 / 频率' : 'CPU 温度') : _('CPU Temperature');\n"
+            "\t\t\tfields.push(label, cpuParts.join(' / '));\n"
+            "\t\t}\n\n"
+            "\t\tvar table = E('table', { 'class': 'table' });"
+        ),
+        desc="luci-mod-status 10_system.js render CPU temperature & frequency row",
+        strict=args.strict,
+    )
 
     return 0
 
