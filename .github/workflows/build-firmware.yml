@@ -8,6 +8,7 @@ on:
       - 'configs/**'
       - 'feeds.conf.default'
       - 'package/custom/**'
+      - 'package/network/config/firewall4/**'
       - 'target/linux/airoha/**'
       - 'scripts/patch-feeds.py'
       - '.github/workflows/build-firmware.yml'
